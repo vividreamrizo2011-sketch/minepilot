@@ -49,6 +49,8 @@ The dashboard controls real connections. Whenever it is reachable beyond your ow
 
 MinePilot needs a long-running Node process and raw TCP/WebSocket connections, so it runs as a Render **Web Service** (not a static host or serverless function). The repo includes a validated `render.yaml` Blueprint.
 
+**Live deployment:** <https://minepilot-fckd.onrender.com>. It is on Render's free plan, so the first request after 15 idle minutes can take up to a minute while the service wakes.
+
 **Blueprint (dashboard)**
 
 1. Push this folder to a GitHub repository.
@@ -65,7 +67,7 @@ MinePilot needs a long-running Node process and raw TCP/WebSocket connections, s
 | Health check path | `/api/health` |
 | Environment | `HOST=0.0.0.0`, `DASHBOARD_USER=minepilot`, `DASHBOARD_PASSWORD=<your password>` |
 
-After the deploy is live, open `https://<service-name>.onrender.com` and sign in with the dashboard username and `DASHBOARD_PASSWORD`.
+After the deploy is live, open `https://<service-name>.onrender.com` and sign in with the dashboard username and `DASHBOARD_PASSWORD` — the browser prompts once for both.
 
 **Free plan limits:** Render's free Web Services sleep after 15 minutes without HTTP traffic (which disconnects bots) and use an ephemeral disk, so saved bots and settings reset on redeploy or restart. For 24/7 bots with persistent data, switch to a paid instance and mount a disk — uncomment the `starter` plan, `disk`, and `DATA_DIR` entries in `render.yaml`, or configure them in the Render dashboard. `DATA_DIR` moves `db.json`, `skins/`, and `msa-cache/` onto the mounted disk.
 
