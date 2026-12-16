@@ -551,6 +551,8 @@ function renderViewport (force = false) {
         : ' This server needs a Microsoft account sign-in: open Edit → Sign-in and switch to Microsoft account.'
     } else if (st === 'error' && /failed the verification|probably you are a bot|suspicious activity detected|anti-?bot|captcha/i.test(lastError)) {
       emptyMessage += ' The server anti-bot filter is blocking automated connections. Wait a few minutes or try a different proxy/IP.'
+    } else if (st === 'error' && /Failed to obtain profile data|does the account own minecraft/i.test(lastError)) {
+      emptyMessage += ' Sign in with the Microsoft account that owns Minecraft: Java Edition, or switch Sign-in back to Offline if this server allows cracked clients.'
     }
     emptyText.textContent = emptyMessage
     connectButton.classList.toggle('hidden', st === 'connecting' || st === 'reconnecting')
@@ -1100,6 +1102,18 @@ async function openBotEditor (bot) {
     }
     fields.auth.addEventListener('change', syncAuth)
     syncAuth()
+    root.querySelector('#resetMsaBtn').addEventListener('click', async event => {
+      const button = event.currentTarget
+      button.disabled = true
+      try {
+        await api('/api/msa/reset', { method: 'POST', body: {} })
+        toast('Saved Microsoft sign-in cleared. Press Connect to get a new device code.')
+      } catch (error) {
+        toast(error.message, 'error')
+      } finally {
+        button.disabled = false
+      }
+    })
 
     const syncSkin = () => {
       const editor = state.editor
@@ -1406,6 +1420,10 @@ socket.on('bot:update', bot => {
 })
 
 socket.on('bot:status', ({ botId, status }) => {
+  if (msaOpenFor === botId && ['error', 'offline', 'online'].includes(status.state) && $('#msaCode')) {
+    closeModal()
+    msaOpenFor = null
+  }
   const bot = state.bots.find(item => item.id === botId)
   if (!bot) return
   bot.status = status

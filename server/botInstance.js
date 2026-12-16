@@ -4,6 +4,7 @@ const { EventEmitter } = require('events')
 const fs = require('fs')
 const path = require('path')
 const mineflayer = require('mineflayer')
+const { Authflow, Titles } = require('prismarine-auth')
 const { pathfinder, Movements, goals } = require('mineflayer-pathfinder')
 const { createViewer, supportsVersion } = require('./viewer')
 const { resolveRoute, buildProxyConnect } = require('./net')
@@ -120,6 +121,7 @@ class BotInstance extends EventEmitter {
     this._lastErrorMessage = ''
     this._msaShown = false
     this._authKick = false
+    this._connectSeq = 0
 
     this._authTimer = null
     this._authAttempts = 0
@@ -298,7 +300,8 @@ class BotInstance extends EventEmitter {
 
   async connect ({ manual = true } = {}) {
     if (this._destroyed) return { ok: false, message: 'This bot has been removed' }
-    if (this.bot) return { ok: false, message: 'The bot is already connected or connecting' }
+    if (this.bot || this._connecting) return { ok: false, message: 'The bot is already connected or connecting' }
+    const seq = ++this._connectSeq
 
     this._reconnectTimer = cancelTimer(this._reconnectTimer)
     this.stopRequested = false
@@ -363,8 +366,13 @@ class BotInstance extends EventEmitter {
       const profileDir = path.join(this.store.dataDir, 'msa-cache')
       fs.mkdirSync(profileDir, { recursive: true })
       options.profilesFolder = profileDir
+      let announced = false
       options.onMsaCode = data => {
-        if (this._destroyed) return
+        if (this._destroyed || seq !== this._connectSeq) return
+        if (!announced) {
+          announced = true
+          this.log('system', 'Microsoft sign-in required — open the device-code prompt in the dashboard.')
+        }
         this._msaShown = true
         this.emit('msa', {
           botId: this.config.id,
@@ -374,6 +382,22 @@ class BotInstance extends EventEmitter {
           expiresIn: data.expiresIn || data.expires_in || null,
           message: data.message || ''
         })
+      }
+
+      this._connecting = true
+      try {
+        const profile = await this.preflightMicrosoft(profileDir, options.onMsaCode)
+        if (this._destroyed) return { ok: false, message: 'This bot has been removed' }
+        if (seq !== this._connectSeq) return { ok: false, message: 'Connection cancelled' }
+        this.runtime.username = profile.name
+        this.log('system', `Signed in to Microsoft as ${profile.name}.`)
+        this.emit('status', this.getStatus())
+      } catch (error) {
+        if (this._destroyed) return { ok: false, message: 'This bot has been removed' }
+        if (seq !== this._connectSeq) return { ok: false, message: 'Connection cancelled' }
+        return this.failConnect(error, false)
+      } finally {
+        this._connecting = false
       }
     }
 
@@ -403,6 +427,40 @@ class BotInstance extends EventEmitter {
     } catch (error) {
       this.bot = null
       return this.failConnect(error, true)
+    }
+  }
+
+  async preflightMicrosoft (profileDir, onMsaCode) {
+    const email = this.config.msaEmail
+    const authflow = new Authflow(email, profileDir, {
+      flow: 'live',
+      authTitle: Titles.MinecraftNintendoSwitch,
+      deviceType: 'Nintendo',
+      onMsaCode
+    }, onMsaCode)
+
+    let token
+    try {
+      const result = await authflow.getMinecraftJavaToken({ fetchProfile: false, fetchCertificates: false })
+      token = result?.token
+    } catch (error) {
+      throw new Error(`Microsoft sign-in failed: ${util.cleanText(error?.message || String(error), 600)}`)
+    }
+    if (!token) throw new Error('Microsoft sign-in finished without a Minecraft token. Try again.')
+
+    try {
+      const profile = await authflow.mca.fetchProfile(token)
+      if (!profile?.id || !profile?.name) throw new Error('empty profile')
+      return profile
+    } catch (error) {
+      const detail = util.cleanText(error?.message || String(error), 500)
+      if (/^404\b/.test(detail)) {
+        throw new Error('This Microsoft account has no Minecraft: Java Edition profile, so it probably does not own Java Edition. Use the Microsoft account that owns Minecraft, or switch Sign-in back to Offline if this server allows cracked clients.')
+      }
+      if (/^401\b|^403\b/.test(detail)) {
+        throw new Error(`Minecraft rejected this Microsoft session (${detail}). Clear the saved Microsoft sign-in and try again with the account that owns Minecraft: Java Edition.`)
+      }
+      throw new Error(`Minecraft profile lookup failed (${detail}). Check that this Microsoft account owns Minecraft: Java Edition.`)
     }
   }
 
@@ -460,6 +518,17 @@ class BotInstance extends EventEmitter {
       if (!isCurrent()) return
       const message = util.cleanText(error?.message || String(error))
       this.runtime.lastError = message
+      if (!this._spawned && /Failed to obtain profile data|does the account own minecraft|Microsoft sign-in failed/i.test(message)) {
+        this.log('error', message)
+        this.log('system', 'Use the Microsoft account that owns Minecraft: Java Edition, or switch Sign-in back to Offline if the server allows cracked clients.')
+        const failed = this.bot
+        this.bot = null
+        this._connectSeq++
+        try { failed?.quit('Sign-in failed') } catch {}
+        this.setState('error')
+        this.emit('status', this.getStatus())
+        return
+      }
       if (util.isAuthRequiredMessage(message) || util.isAntiBotMessage(message)) this._authKick = true
       const now = Date.now()
       if (message !== this._lastErrorMessage || now - this._lastErrorLogged > 5000) {
@@ -661,6 +730,7 @@ class BotInstance extends EventEmitter {
   }
 
   async disconnect () {
+    this._connectSeq++
     this.stopRequested = true
     this._reconnectTimer = cancelTimer(this._reconnectTimer)
     this._authTimer = cancelTimer(this._authTimer)
@@ -713,6 +783,7 @@ class BotInstance extends EventEmitter {
 
   destroy () {
     this._destroyed = true
+    this._connectSeq++
     this.stopRequested = true
     this._reconnectTimer = cancelTimer(this._reconnectTimer)
     this._authTimer = cancelTimer(this._authTimer)

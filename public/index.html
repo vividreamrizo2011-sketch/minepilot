@@ -318,11 +318,12 @@
                   </select>
                   <small id="authHint">Cracked or /login servers only. Online-mode premium servers will kick this mode.</small>
                 </label>
-                <label class="field msa-field hidden span-2">
+                <div class="field msa-field hidden span-2">
                   <span>Microsoft email</span>
                   <input name="msaEmail" type="email" placeholder="you@example.com" autocomplete="off">
-                  <small>A device-code prompt will appear when you connect.</small>
-                </label>
+                  <small>Labels the saved session and shows when connecting. At the Microsoft page, sign in with the account that owns Minecraft: Java Edition.</small>
+                  <button type="button" class="btn ghost small" id="resetMsaBtn" style="align-self:flex-start">Clear saved Microsoft sign-in</button>
+                </div>
               </div>
             </section>
 

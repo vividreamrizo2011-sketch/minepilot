@@ -93,7 +93,9 @@ After the deploy is live, open `https://<service-name>.onrender.com` and sign in
 ### Offline vs Microsoft
 
 - **Offline / cracked** sends the bot name as the username. Servers using AuthMe-style `/login` are the usual case.
-- **Microsoft** asks for the account email, then shows a device code and link when you connect. The session is cached under `data/msa-cache` so you do not have to sign in every launch.
+- **Microsoft** asks for the account email, then shows a device code and link when you connect. The email labels the saved session; at the Microsoft page, sign in with the Microsoft account that owns **Minecraft: Java Edition**. The session is cached under `data/msa-cache` so you do not have to sign in every launch. Use **Clear saved Microsoft sign-in** in the editor to start a fresh device-code flow.
+  - If you see *"Failed to obtain profile data ... does the account own minecraft?"* or *"This Microsoft account has no Minecraft: Java Edition profile"*, the signed-in Microsoft account has no Java Edition profile (or the wrong account was used at the device-code page). Use an owning account, or switch back to Offline if the server accepts cracked clients.
+  - If a server is offline/cracked but MinePilot gets kicked with *"Not authenticated with Minecraft.net"* or anti-bot messages, the server's proxy/anti-bot filter is rejecting the automated client; try a different proxy/IP and retry later.
 
 Server passwords are stored only in `data/db.json` on this machine. The browser never receives them; it only learns whether one is saved.
 

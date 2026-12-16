@@ -178,6 +178,11 @@ app.delete('/api/bots/:id', wrap(async (req, res) => {
   res.json({ ok: true })
 }))
 
+app.post('/api/msa/reset', wrap(async (req, res) => {
+  await fs.promises.rm(path.join(store.dataDir, 'msa-cache'), { recursive: true, force: true })
+  res.json({ ok: true })
+}))
+
 app.post('/api/bots/:id/connect', wrap(async (req, res) => {
   res.json(await manager.connect(req.params.id))
 }))
