@@ -1,0 +1,24 @@
+{
+  "name": "minepilot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Minecraft bot dashboard with live first-person view, real player controls and auto pilot.",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "minecraft-protocol": "^1.68.0",
+    "mineflayer": "^4.39.1",
+    "mineflayer-pathfinder": "^2.4.5",
+    "multer": "^2.5.0",
+    "prismarine-viewer": "^1.33.0",
+    "socket.io": "^4.8.4",
+    "socks": "^2.8.11"
+  }
+}

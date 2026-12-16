@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: minepilot
+    runtime: node
+    plan: free
+    region: oregon
+    branch: main
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: DASHBOARD_USER
+        value: minepilot
+      - key: DASHBOARD_PASSWORD
+        sync: false
+    # Free services sleep after 15 minutes without traffic and have an ephemeral disk.
+    # For always-on bots with saved data, switch to a paid plan and uncomment:
+    # plan: starter
+    # disk:
+    #   name: minepilot-data
+    #   mountPath: /var/data
+    #   sizeGB: 1
+    # envVars:
+    #   - key: DATA_DIR
+    #     value: /var/data

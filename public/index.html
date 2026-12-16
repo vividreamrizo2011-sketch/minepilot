@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0e13">
+  <title>MinePilot — Minecraft bot cockpit</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/styles.css" as="style">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="ambient" aria-hidden="true"></div>
+  <div id="app">
+    <aside id="sidebar" class="sidebar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none"><path d="M16 2.8 28 9.4v13.2L16 29.2 4 22.6V9.4L16 2.8Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m4.4 9.6 11.6 6.6 11.6-6.6M16 16.2v12.6" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M16 2.9v6.5l-6.2 3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/></svg>
+        </div>
+        <div class="brand-copy">
+          <strong>MinePilot</strong>
+          <span>Bot cockpit</span>
+        </div>
+        <button class="icon-btn sidebar-close" id="sidebarClose" aria-label="Close menu"></button>
+      </div>
+
+      <div class="side-heading">
+        <span>Your pilots</span>
+        <button class="icon-btn accent" id="addBotBtn" title="Add a bot" aria-label="Add a bot"></button>
+      </div>
+      <div id="botList" class="bot-list"></div>
+
+      <div class="side-spacer"></div>
+      <button class="side-link" id="settingsBtn">
+        <span class="side-link-icon" data-icon="settings"></span>
+        <span>Connection settings</span>
+      </button>
+      <div class="side-status" id="serverStatus">
+        <span class="dot online"></span>
+        <span>Dashboard online</span>
+        <span class="side-version" id="appVersion"></span>
+      </div>
+    </aside>
+
+    <div id="scrim" class="scrim"></div>
+
+    <main class="main">
+      <header class="topbar">
+        <button class="icon-btn mobile-only" id="menuBtn" aria-label="Open menu"></button>
+        <div class="bot-identity" id="botIdentity">
+          <div class="avatar-wrap" id="headerAvatar"></div>
+          <div class="identity-copy">
+            <div class="identity-line">
+              <h1 id="botName">No bot selected</h1>
+              <span class="status-pill" id="statusPill"><span class="dot"></span><span id="statusText">Offline</span></span>
+            </div>
+            <p id="botSubtitle">Create a pilot to get started</p>
+          </div>
+        </div>
+        <div class="topbar-actions" id="topbarActions">
+          <div class="segmented" id="viewModeToggle" role="group" aria-label="Camera mode">
+            <button data-mode="first" title="First person">First</button>
+            <button data-mode="third" title="Third person">Third</button>
+          </div>
+          <button class="btn ghost" id="editBotBtn" data-icon="edit">Edit</button>
+          <button class="btn ghost danger-text" id="restartBtn" data-icon="restart">Restart</button>
+          <button class="btn primary" id="connectBtn" data-icon="play">Connect</button>
+        </div>
+      </header>
+
+      <div class="workspace" id="workspace">
+        <section class="col-main">
+          <article class="card viewport-card" id="viewportCard">
+            <div class="card-head">
+              <div class="card-title">
+                <span class="card-icon" data-icon="monitor"></span>
+                <div>
+                  <h2>Live view</h2>
+                  <p id="viewerMeta">Waiting for the bot to join a world</p>
+                </div>
+              </div>
+              <div class="card-tools">
+                <button class="chip-btn" id="controlToggle" aria-pressed="true">
+                  <span class="dot"></span><span>Mouse control</span>
+                </button>
+                <button class="icon-btn" id="refreshViewBtn" title="Reload live view" aria-label="Reload live view"></button>
+                <button class="icon-btn" id="fullscreenBtn" title="Fullscreen" aria-label="Fullscreen"></button>
+              </div>
+            </div>
+            <div class="viewport" id="viewport">
+              <iframe id="viewerFrame" title="Bot live view" allow="fullscreen" referrerpolicy="no-referrer"></iframe>
+              <div class="viewer-empty" id="viewerEmpty">
+                <div class="empty-orbit" aria-hidden="true"><span></span><span></span><span></span></div>
+                <h3>No signal yet</h3>
+                <p id="viewerEmptyText">Connect a bot to see the world through its eyes.</p>
+                <button class="btn primary small" id="viewerConnectBtn" data-icon="play">Connect bot</button>
+              </div>
+              <div class="viewer-loading" id="viewerLoading"><span class="spinner"></span><span>Building terrain…</span></div>
+              <div class="control-layer" id="controlLayer" tabindex="0">
+                <div class="crosshair" aria-hidden="true"></div>
+                <div class="control-hint" id="controlHint">Click to take control · WASD to move · Mouse to look · Esc to release</div>
+              </div>
+              <div class="hud" id="hud">
+                <div class="hud-left">
+                  <div class="hud-pill" id="hudCoords">—</div>
+                  <div class="hud-sub" id="hudDimension">—</div>
+                </div>
+                <div class="hud-right">
+                  <div class="hud-pill" id="hudPing">— ms</div>
+                  <div class="hud-sub" id="hudVersion">—</div>
+                </div>
+                <div class="hud-bottom">
+                  <div class="hud-bars">
+                    <div class="stat-bar health"><span id="hudHealth"></span></div>
+                    <div class="stat-bar food"><span id="hudFood"></span></div>
+                  </div>
+                  <div class="hud-item" id="hudItem">Empty hand</div>
+                </div>
+              </div>
+              <div class="touch-ui" id="touchUi" aria-hidden="true">
+                <div class="touch-stick" id="touchStick"><span></span></div>
+                <div class="touch-look" id="touchLook"></div>
+                <div class="touch-actions">
+                  <button data-touch-action="jump">Jump</button>
+                  <button data-touch-action="sneak">Sneak</button>
+                  <button data-touch-action="attack">Mine</button>
+                  <button data-touch-action="use">Use</button>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <article class="card console-card">
+            <div class="card-head">
+              <div class="tabs" id="consoleTabs" role="tablist">
+                <button class="active" data-tab="all">Console</button>
+                <button data-tab="chat">Chat</button>
+                <button data-tab="system">System</button>
+              </div>
+              <div class="card-tools">
+                <button class="chip-btn" id="autoscrollBtn" aria-pressed="true">Auto-scroll</button>
+                <button class="icon-btn" id="clearConsoleBtn" title="Clear console" aria-label="Clear console"></button>
+              </div>
+            </div>
+            <div class="console-body" id="consoleBody"></div>
+            <div class="auth-strip" id="authStrip">
+              <div class="auth-label" data-icon="key">Server login</div>
+              <input type="password" id="authPassword" placeholder="Server password" autocomplete="off" spellcheck="false">
+              <button class="btn ghost small" id="registerBtn">Register</button>
+              <button class="btn primary small" id="loginBtn" data-icon="login">Login</button>
+            </div>
+            <form class="composer" id="chatForm">
+              <span class="composer-prefix">›</span>
+              <input id="chatInput" placeholder="Chat, or type /command and press Enter" autocomplete="off" spellcheck="false" maxlength="1000">
+              <button type="submit" class="icon-btn send" id="sendBtn" title="Send" aria-label="Send"></button>
+            </form>
+          </article>
+        </section>
+
+        <aside class="col-side">
+          <article class="card stats-card">
+            <div class="card-head">
+              <div class="card-title">
+                <span class="card-icon" data-icon="activity"></span>
+                <div><h2>Vitals</h2><p id="activityText">Offline</p></div>
+              </div>
+              <span class="mini-badge" id="uptimeBadge">0s</span>
+            </div>
+            <div class="vitals">
+              <div class="vital-row">
+                <span class="vital-icon health" data-icon="heart"></span>
+                <div class="vital-track"><span class="vital-fill health" id="healthFill"></span></div>
+                <span class="vital-value" id="healthValue">—</span>
+              </div>
+              <div class="vital-row">
+                <span class="vital-icon food" data-icon="drumstick"></span>
+                <div class="vital-track"><span class="vital-fill food" id="foodFill"></span></div>
+                <span class="vital-value" id="foodValue">—</span>
+              </div>
+            </div>
+            <div class="stat-grid">
+              <div class="stat"><span>Position</span><strong id="statPosition">—</strong></div>
+              <div class="stat"><span>Dimension</span><strong id="statDimension">—</strong></div>
+              <div class="stat"><span>Ping</span><strong id="statPing">—</strong></div>
+              <div class="stat"><span>Players</span><strong id="statPlayers">—</strong></div>
+              <div class="stat"><span>Mobs</span><strong id="statEntities">—</strong></div>
+              <div class="stat"><span>Mode</span><strong id="statGameMode">—</strong></div>
+            </div>
+          </article>
+
+          <article class="card controls-card">
+            <div class="card-head">
+              <div class="card-title">
+                <span class="card-icon" data-icon="gamepad"></span>
+                <div><h2>Player controls</h2><p>Real inputs, sent to the server</p></div>
+              </div>
+            </div>
+            <div class="hotbar" id="hotbar"></div>
+            <div class="action-grid">
+              <button class="action-btn attack" data-action="attack"><span data-icon="pickaxe"></span><small>Mine / Hit</small></button>
+              <button class="action-btn use" data-action="use"><span data-icon="hand"></span><small>Use / Place</small></button>
+              <button class="action-btn" data-action="jump"><span data-icon="up"></span><small>Jump</small></button>
+              <button class="action-btn" data-action="drop"><span data-icon="trash"></span><small>Drop item</small></button>
+              <button class="action-btn" data-action="respawn"><span data-icon="rotate"></span><small>Respawn</small></button>
+              <button class="action-btn danger" data-action="stop"><span data-icon="stop"></span><small>Stop all</small></button>
+            </div>
+            <div class="move-pad" aria-label="Movement">
+              <button data-move="forward" class="pad-up">W</button>
+              <button data-move="left" class="pad-left">A</button>
+              <button data-move="back" class="pad-down">S</button>
+              <button data-move="right" class="pad-right">D</button>
+              <span class="pad-core"></span>
+            </div>
+            <p class="control-note" data-icon="info">Hold movement buttons or use your keyboard while the live view is focused.</p>
+          </article>
+
+          <article class="card autopilot-card">
+            <div class="card-head">
+              <div class="card-title">
+                <span class="card-icon" data-icon="bolt"></span>
+                <div><h2>Auto pilot</h2><p>Keep the pilot alive and moving</p></div>
+              </div>
+              <label class="switch master">
+                <input type="checkbox" id="autopilotMaster">
+                <span></span>
+              </label>
+            </div>
+            <div class="auto-list" id="autoList"></div>
+            <details class="advanced">
+              <summary>Login &amp; advanced</summary>
+              <div class="field-grid">
+                <label class="field span-2">
+                  <span>Server password</span>
+                  <input type="password" id="autoPassword" placeholder="Stored on this PC only" autocomplete="off">
+                </label>
+                <label class="field">
+                  <span>Login command</span>
+                  <input type="text" id="autoLoginCommand" placeholder="/login {password}">
+                </label>
+                <label class="field">
+                  <span>Register command</span>
+                  <input type="text" id="autoRegisterCommand" placeholder="/register {password} {password}">
+                </label>
+                <label class="field">
+                  <span>Defend radius</span>
+                  <input type="number" id="autoDefendRadius" min="3" max="24" step="1">
+                </label>
+                <label class="field">
+                  <span>Follow player</span>
+                  <input type="text" id="autoFollowPlayer" placeholder="Player name or nearest" spellcheck="false">
+                </label>
+              </div>
+            </details>
+            <button class="btn primary block" id="saveAutoBtn" data-icon="check">Save automation</button>
+          </article>
+
+          <article class="card inventory-card">
+            <div class="card-head">
+              <div class="card-title">
+                <span class="card-icon" data-icon="backpack"></span>
+                <div><h2>Inventory</h2><p id="inventoryMeta">Hotbar and backpack</p></div>
+              </div>
+              <button class="chip-btn" id="inventoryToggle" aria-pressed="false">Show all</button>
+            </div>
+            <div class="inventory-grid hotbar-only" id="inventoryGrid"></div>
+            <div class="armor-row" id="armorRow"></div>
+          </article>
+        </aside>
+      </div>
+    </main>
+  </div>
+
+  <div class="empty-app" id="emptyApp">
+    <div class="empty-card">
+      <div class="empty-orbit large" aria-hidden="true"><span></span><span></span><span></span></div>
+      <h2>Your fleet starts here</h2>
+      <p>Create a pilot, point it at any Minecraft server, and watch the world through its eyes. You bring the account, MinePilot does the flying.</p>
+      <div class="empty-actions">
+        <button class="btn primary" id="emptyAddBtn" data-icon="plus">Create your first bot</button>
+      </div>
+      <div class="empty-features">
+        <span data-icon="monitor">Live 3D view</span>
+        <span data-icon="gamepad">Real controls</span>
+        <span data-icon="bolt">Auto pilot</span>
+        <span data-icon="shield">Proxy support</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-root" id="modalRoot"></div>
+  <div class="toast-stack" id="toastStack"></div>
+
+  <template id="botEditorTemplate">
+    <div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="editorTitle">
+      <header class="modal-head">
+        <div>
+          <h2 id="editorTitle">New pilot</h2>
+          <p>Connection, looks and behaviour — all editable later.</p>
+        </div>
+        <button class="icon-btn" data-close aria-label="Close"></button>
+      </header>
+      <form id="botForm" class="modal-body">
+        <div class="editor-grid">
+          <div class="editor-main">
+            <section class="form-section">
+              <h3><span class="step">1</span> Identity</h3>
+              <div class="field-grid">
+                <label class="field">
+                  <span>Bot name</span>
+                  <input name="name" maxlength="16" required placeholder="MossyPilot42" autocomplete="off" spellcheck="false">
+                  <small>3–16 letters, numbers or underscores. Used as the offline-mode username.</small>
+                </label>
+                <label class="field">
+                  <span>Sign-in</span>
+                  <select name="auth">
+                    <option value="offline">Offline / cracked</option>
+                    <option value="microsoft">Microsoft account</option>
+                  </select>
+                  <small id="authHint">Most public servers with /login use offline mode.</small>
+                </label>
+                <label class="field msa-field hidden span-2">
+                  <span>Microsoft email</span>
+                  <input name="msaEmail" type="email" placeholder="you@example.com" autocomplete="off">
+                  <small>A device-code prompt will appear when you connect.</small>
+                </label>
+              </div>
+            </section>
+
+            <section class="form-section">
+              <h3><span class="step">2</span> Destination</h3>
+              <div class="field-grid">
+                <label class="field span-2">
+                  <span>Server address</span>
+                  <div class="input-action">
+                    <input name="address" placeholder="play.example.com:25565" autocomplete="off" spellcheck="false">
+                    <button type="button" class="btn ghost small" id="pingServerBtn">Test</button>
+                  </div>
+                  <small id="pingResult">Leave the port off for 25565.</small>
+                </label>
+                <label class="field">
+                  <span>Minecraft version</span>
+                  <select name="version" id="versionSelect">
+                    <option value="auto">Auto-detect (recommended)</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Proxy / interface</span>
+                  <input name="proxy" placeholder="socks5://host:port — blank = direct" autocomplete="off" spellcheck="false">
+                  <small>Also accepts http:// proxies, or a local IP to bind.</small>
+                </label>
+              </div>
+            </section>
+
+            <section class="form-section">
+              <h3><span class="step">3</span> Skin</h3>
+              <div class="skin-editor">
+                <div class="skin-preview-wrap">
+                  <canvas id="skinPreview" width="180" height="260" aria-label="Skin preview"></canvas>
+                  <span class="skin-preview-label" id="skinPreviewLabel">Default pilot</span>
+                </div>
+                <div class="skin-fields">
+                  <div class="segmented small" id="skinTypeTabs">
+                    <button type="button" data-skin-type="default">Default</button>
+                    <button type="button" data-skin-type="username">Username</button>
+                    <button type="button" data-skin-type="url">URL</button>
+                    <button type="button" data-skin-type="upload">Upload</button>
+                  </div>
+                  <label class="field skin-value-field" data-skin-field="username">
+                    <span>Minecraft username</span>
+                    <input name="skinUsername" placeholder="Notch" autocomplete="off" spellcheck="false">
+                  </label>
+                  <label class="field skin-value-field" data-skin-field="url">
+                    <span>Direct PNG URL</span>
+                    <input name="skinUrl" placeholder="https://example.com/skin.png" autocomplete="off" spellcheck="false">
+                  </label>
+                  <label class="field skin-value-field upload-field" data-skin-field="upload">
+                    <span>Skin file</span>
+                    <input type="file" id="skinFile" accept="image/png">
+                  </label>
+                  <div class="field-row">
+                    <label class="field">
+                      <span>Model</span>
+                      <select name="skinModel">
+                        <option value="classic">Classic (Steve)</option>
+                        <option value="slim">Slim (Alex)</option>
+                      </select>
+                    </label>
+                    <label class="checkline">
+                      <input type="checkbox" name="applySkin">
+                      <span>Try <code>/skin</code> after login</span>
+                    </label>
+                  </div>
+                  <p class="hint">Offline servers show the default Steve/Alex unless they support a skin plugin. The preview is always accurate.</p>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <aside class="editor-side">
+            <div class="editor-aside-card">
+              <h3>Quick presets</h3>
+              <p>Popular public server defaults.</p>
+              <div class="preset-list">
+                <button type="button" class="preset" data-preset="offline"><strong>Offline server</strong><span>Direct connection, auto login</span></button>
+                <button type="button" class="preset" data-preset="proxy"><strong>Random proxy</strong><span>Rotate through your pool</span></button>
+                <button type="button" class="preset" data-preset="microsoft"><strong>Microsoft login</strong><span>Real account with device code</span></button>
+              </div>
+            </div>
+            <div class="editor-aside-card subdued">
+              <h3>Heads up</h3>
+              <p>Bot passwords live only in <code>data/db.json</code> on this machine and are never sent to the browser.</p>
+            </div>
+          </aside>
+        </div>
+        <footer class="modal-foot">
+          <button type="button" class="btn ghost danger-text hidden" id="deleteBotBtn" data-icon="trash">Delete bot</button>
+          <div class="spacer"></div>
+          <button type="button" class="btn ghost" data-close>Cancel</button>
+          <button type="submit" class="btn primary" id="saveBotBtn" data-icon="check">Create pilot</button>
+        </footer>
+      </form>
+    </div>
+  </template>
+
+  <template id="settingsTemplate">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <header class="modal-head">
+        <div>
+          <h2 id="settingsTitle">Connection settings</h2>
+          <p>Proxy rotation and startup behaviour.</p>
+        </div>
+        <button class="icon-btn" data-close aria-label="Close"></button>
+      </header>
+      <form id="settingsForm" class="modal-body">
+        <label class="field">
+          <span>Proxy pool</span>
+          <textarea name="proxyPool" rows="6" placeholder="socks5://user:pass@host:port&#10;http://host:8080&#10;192.168.1.50"></textarea>
+          <small>One per line. Blank bot proxy uses a random entry when rotation is on.</small>
+        </label>
+        <label class="checkline">
+          <input type="checkbox" name="randomProxyWhenBlank">
+          <span>Use a random proxy for bots with no proxy set</span>
+        </label>
+        <label class="checkline">
+          <input type="checkbox" name="resumeOnStart">
+          <span>Reconnect saved bots when MinePilot starts</span>
+        </label>
+        <footer class="modal-foot">
+          <div class="spacer"></div>
+          <button type="button" class="btn ghost" data-close>Cancel</button>
+          <button type="submit" class="btn primary" data-icon="check">Save settings</button>
+        </footer>
+      </form>
+    </div>
+  </template>
+
+  <template id="msaTemplate">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="msaTitle">
+      <header class="modal-head">
+        <div>
+          <h2 id="msaTitle">Link your Microsoft account</h2>
+          <p>One-time device code sign-in.</p>
+        </div>
+        <button class="icon-btn" data-close aria-label="Close"></button>
+      </header>
+      <div class="modal-body msa-body">
+        <ol class="msa-steps">
+          <li>Open the Microsoft link below.</li>
+          <li>Enter this code when asked:</li>
+        </ol>
+        <div class="device-code" id="msaCode">••••</div>
+        <a class="btn primary block" id="msaLink" target="_blank" rel="noreferrer" data-icon="external">Open Microsoft sign-in</a>
+        <button class="btn ghost block" id="msaCopy" data-icon="copy">Copy code</button>
+        <p class="hint">The code expires in a few minutes. Keep this window open while the bot finishes signing in.</p>
+      </div>
+    </div>
+  </template>
+
+  <template id="confirmTemplate">
+    <div class="modal compact" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+      <header class="modal-head">
+        <div><h2 id="confirmTitle">Are you sure?</h2><p id="confirmText"></p></div>
+        <button class="icon-btn" data-close aria-label="Close"></button>
+      </header>
+      <div class="modal-body">
+        <footer class="modal-foot">
+          <div class="spacer"></div>
+          <button class="btn ghost" data-close>Cancel</button>
+          <button class="btn danger" id="confirmOk">Confirm</button>
+        </footer>
+      </div>
+    </div>
+  </template>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
