@@ -539,11 +539,20 @@ function renderViewport (force = false) {
     empty.classList.remove('hidden')
     const st = bot.status?.state
     emptyTitle.textContent = st === 'connecting' || st === 'reconnecting' ? 'Dialing in…' : st === 'error' ? 'Connection failed' : 'No signal yet'
-    emptyText.textContent = st === 'error'
+    let emptyMessage = st === 'error'
       ? (bot.status?.lastError || 'The last connection attempt failed. Check the server address and try again.')
       : st === 'connecting' || st === 'reconnecting'
         ? `Reaching ${botSubtitle(bot).split(' · ')[0]} — the view will appear after spawn.`
         : `Connect ${bot.name} to see the world through its eyes.`
+    const lastError = bot.status?.lastError || ''
+    if (st === 'error' && /not authenticated with minecraft|not logged into your account|restart your minecraft client|failed to verify username|invalid session/i.test(lastError)) {
+      emptyMessage += bot.auth === 'microsoft'
+        ? ' Press Connect and finish the Microsoft device-code sign-in, or check the email in Edit.'
+        : ' This server needs a Microsoft account sign-in: open Edit → Sign-in and switch to Microsoft account.'
+    } else if (st === 'error' && /failed the verification|probably you are a bot|suspicious activity detected|anti-?bot|captcha/i.test(lastError)) {
+      emptyMessage += ' The server anti-bot filter is blocking automated connections. Wait a few minutes or try a different proxy/IP.'
+    }
+    emptyText.textContent = emptyMessage
     connectButton.classList.toggle('hidden', st === 'connecting' || st === 'reconnecting')
     meta.textContent = 'Waiting for the bot to join a world'
     viewport.classList.remove('viewer-ready', 'viewer-loading')
@@ -1086,8 +1095,8 @@ async function openBotEditor (bot) {
     const syncAuth = () => {
       root.querySelectorAll('.msa-field').forEach(field => field.classList.toggle('hidden', fields.auth.value !== 'microsoft'))
       root.querySelector('#authHint').textContent = fields.auth.value === 'microsoft'
-        ? 'A device code will be shown in the dashboard when connecting.'
-        : 'Most public servers with /login use offline mode.'
+        ? 'Premium / online-mode servers. A device code appears in the dashboard when connecting.'
+        : 'Cracked or /login servers only. Online-mode premium servers will kick this mode.'
     }
     fields.auth.addEventListener('change', syncAuth)
     syncAuth()
@@ -1478,10 +1487,16 @@ function wireStaticEvents () {
     const bot = activeBot()
     if (!bot) return
     const st = bot.status?.state
+    const canDisconnect = st === 'online' || st === 'connecting' || st === 'reconnecting' || st === 'stopping'
+    if (!canDisconnect && !bot.host) {
+      toast('Add a server address first', 'warn')
+      openBotEditor(bot)
+      return
+    }
     const button = $('#connectBtn')
     button.disabled = true
     try {
-      if (st === 'online' || st === 'connecting' || st === 'reconnecting' || st === 'stopping') {
+      if (canDisconnect) {
         await api(`/api/bots/${bot.id}/disconnect`, { method: 'POST' })
       } else {
         await api(`/api/bots/${bot.id}/connect`, { method: 'POST' })

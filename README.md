@@ -141,7 +141,7 @@ The same actions are available as buttons: hotbar, Mine/Hit, Use/Place, Jump, Dr
 | --- | --- |
 | Auto login | Sends the saved login command after spawn and retries until the server confirms. |
 | Auto register | Sends the register command first if the server asks for registration. |
-| Auto reconnect | Exponential backoff from the reconnect delay, capped at 60 s. |
+| Auto reconnect | Exponential backoff from the reconnect delay, capped at 60 s. Pauses on sign-in and anti-bot kicks so it does not loop. |
 | Auto respawn | Clicks respawn shortly after death. |
 | Anti-AFK | Periodically jumps, looks around, or sneaks. |
 | Auto eat | Equips and eats safe food below the configured hunger level. |
@@ -187,6 +187,12 @@ data/
 **"Could not connect" / timeout** — test the address with **Test** in the editor. Some hosts require the exact port, a specific version, or a proxy. Also check whether the server is whitelisted.
 
 **Kicked for invalid session** — Microsoft accounts need a completed device-code sign-in. Delete `data/msa-cache` and reconnect to start a fresh flow.
+
+**"Not authenticated with Minecraft.net" / "You are not logged into your account"** — the server only accepts real Minecraft accounts (or has a premium-check plugin). Open **Edit → Sign-in**, switch from Offline to **Microsoft account**, enter the account email, save, press **Connect**, and finish the device-code prompt. MinePilot stops auto-reconnect on this kick so it does not spam the server; press **Connect** again after changing the setting.
+
+**"You failed the verification. Probably you are a bot." / "Suspicious activity detected from your IP"** — the server runs an anti-bot filter (common on public servers). MinePilot pauses auto-reconnect on these kicks. Wait several minutes, try a different proxy/IP, or use a Microsoft account; servers with client verification may still reject headless bots.
+
+**"ReadTimeoutException"** — the server closed the connection during login, usually because it is slow to send the world or because the client was flagged. Auto-reconnect retries with backoff.
 
 **Skins do not appear in game** — vanilla offline-mode servers ignore custom skins. MinePilot's preview is local. Use a server with a skin plugin (SkinsRestorer and similar) and enable **Apply skin command** with the right `/skin` template.
 

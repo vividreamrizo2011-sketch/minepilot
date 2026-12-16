@@ -159,14 +159,76 @@ function isValidHttpUrl (value) {
   }
 }
 
+function plainFromChat (node) {
+  if (node === null || node === undefined) return ''
+  if (typeof node === 'string') return node
+  if (typeof node === 'number' || typeof node === 'boolean') return String(node)
+  if (Array.isArray(node)) return node.map(plainFromChat).join('')
+  if (typeof node !== 'object') return ''
+  // NBT-style typed nodes: { type: 'string' | 'compound' | 'list' | ..., value: ... }
+  if (typeof node.type === 'string' && Object.prototype.hasOwnProperty.call(node, 'value')) {
+    if (node.type === 'string') return String(node.value ?? '')
+    return plainFromChat(node.value)
+  }
+  let out = ''
+  if (typeof node.text === 'string') out += node.text
+  else if (node.text && typeof node.text === 'object') out += plainFromChat(node.text)
+  if (typeof node.translate === 'string') out += node.translate
+  else if (node.translate && typeof node.translate === 'object') out += plainFromChat(node.translate)
+  if (typeof node[''] === 'string') out += node['']
+  else if (node[''] && typeof node[''] === 'object') out += plainFromChat(node[''])
+  for (const key of ['extra', 'with']) {
+    const part = node[key]
+    if (Array.isArray(part)) out += part.map(plainFromChat).join('')
+    else if (part && typeof part === 'object') out += plainFromChat(part)
+  }
+  return out
+}
+
 function chatToString (message) {
   if (message === null || message === undefined) return ''
+  let raw = ''
   try {
-    if (typeof message.toString === 'function') return cleanText(message.toString())
-    return cleanText(message)
+    const isTypedNbt = typeof message === 'object' && !Array.isArray(message) && typeof message.type === 'string' && Object.prototype.hasOwnProperty.call(message, 'value')
+    if (typeof message === 'string') {
+      raw = message
+    } else if (Array.isArray(message) || isTypedNbt) {
+      raw = plainFromChat(message)
+    } else {
+      if (typeof message.toString === 'function') {
+        const str = message.toString()
+        if (typeof str === 'string' && str && str !== '[object Object]') raw = str
+      }
+      if (!raw) raw = plainFromChat(message)
+    }
+    raw = String(raw ?? '').trim()
+    // Kicked reasons and some chat packets arrive as JSON-encoded components.
+    if (raw.startsWith('{') || raw.startsWith('[') || raw.startsWith('"')) {
+      try {
+        const parsed = JSON.parse(raw)
+        if (typeof parsed === 'string') raw = parsed
+        else if (parsed && typeof parsed === 'object') {
+          const extracted = plainFromChat(parsed)
+          if (extracted.trim()) raw = extracted
+        }
+      } catch {}
+    }
   } catch {
     return ''
   }
+  return cleanText(raw)
+}
+
+const AUTH_REQUIRED_RE = /not authenticated with minecraft\.net|not logged into your account|restart your minecraft client|failed to verify username|invalid session|not authenticated|authenticate with (?:minecraft|microsoft)|premium account|online[- ]mode/i
+
+function isAuthRequiredMessage (text) {
+  return AUTH_REQUIRED_RE.test(cleanText(text || ''))
+}
+
+const ANTI_BOT_RE = /failed the verification|probably you are a bot|suspicious activity detected|anti[- ]?bot|captcha/i
+
+function isAntiBotMessage (text) {
+  return ANTI_BOT_RE.test(cleanText(text || ''))
 }
 
 function clamp (value, min, max) {
@@ -199,6 +261,8 @@ module.exports = {
   normalizeProxyPool,
   isValidHttpUrl,
   chatToString,
+  isAuthRequiredMessage,
+  isAntiBotMessage,
   clamp,
   round,
   sleep

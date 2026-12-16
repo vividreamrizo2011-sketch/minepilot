@@ -119,6 +119,7 @@ class BotInstance extends EventEmitter {
     this._lastErrorLogged = 0
     this._lastErrorMessage = ''
     this._msaShown = false
+    this._authKick = false
 
     this._authTimer = null
     this._authAttempts = 0
@@ -307,6 +308,7 @@ class BotInstance extends EventEmitter {
     this._loginConfirmed = false
     this._skinApplied = false
     this._msaShown = false
+    this._authKick = false
     this._authAttempts = 0
     this._authNeedRegister = false
     this.authState = this.config.autoPilot.autoLogin ? 'waiting' : 'idle'
@@ -404,13 +406,31 @@ class BotInstance extends EventEmitter {
     }
   }
 
+  authSignInHint () {
+    return this.config.auth === 'microsoft'
+      ? 'Check the Microsoft email in Edit, press Connect again and finish the device-code prompt. If the server runs an anti-bot filter, it may still reject automated clients.'
+      : 'This server expects a real Minecraft account. Open Edit → Sign-in, choose Microsoft account, enter your Microsoft email, save, then press Connect and finish the device-code prompt.'
+  }
+
+  blockedHint (message) {
+    if (util.isAntiBotMessage(message)) {
+      return 'The server anti-bot filter rejected this connection, so auto reconnect is paused. Wait a few minutes, try a different proxy/IP, or sign in with a Microsoft account. Public servers often block automated clients.'
+    }
+    return this.authSignInHint()
+  }
+
   failConnect (error, retry = false) {
     const message = error?.message || String(error)
+    const blocked = util.isAuthRequiredMessage(message) || util.isAntiBotMessage(message)
     this.runtime.lastError = message
     this.log('error', message)
+    if (blocked) {
+      this._authKick = true
+      this.log('system', this.blockedHint(message))
+    }
     this.setState('error')
     this.emit('status', this.getStatus())
-    if (retry && this.config.autoPilot.autoReconnect && !this._destroyed && !this.stopRequested) {
+    if (retry && !blocked && this.config.autoPilot.autoReconnect && !this._destroyed && !this.stopRequested) {
       this.scheduleReconnect()
     }
     return { ok: false, message }
@@ -440,6 +460,7 @@ class BotInstance extends EventEmitter {
       if (!isCurrent()) return
       const message = util.cleanText(error?.message || String(error))
       this.runtime.lastError = message
+      if (util.isAuthRequiredMessage(message) || util.isAntiBotMessage(message)) this._authKick = true
       const now = Date.now()
       if (message !== this._lastErrorMessage || now - this._lastErrorLogged > 5000) {
         this._lastErrorMessage = message
@@ -451,9 +472,11 @@ class BotInstance extends EventEmitter {
 
     bot.on('kicked', reason => {
       if (!isCurrent()) return
-      const message = util.chatToString(reason)
-      this.runtime.lastError = message || 'Kicked from the server'
-      this.log('error', `Kicked from the server${message ? ': ' + message : ''}`)
+      const message = util.chatToString(reason) || 'Kicked from the server'
+      this.runtime.lastError = message
+      this._authKick = util.isAuthRequiredMessage(message) || util.isAntiBotMessage(message)
+      this.log('error', `Kicked from the server: ${message}`)
+      if (this._authKick) this.log('system', this.blockedHint(message))
       this.emitUpdate()
     })
 
@@ -562,6 +585,8 @@ class BotInstance extends EventEmitter {
 
   handleEnd (bot, reason) {
     if (this.bot !== bot) return
+    const authBlocked = this._authKick
+    this._authKick = false
     this.bot = null
     this._spawned = false
     this._firstSpawn = false
@@ -585,9 +610,13 @@ class BotInstance extends EventEmitter {
     else this.log('system', 'Connection closed.')
     this.emit('status', this.getStatus())
 
-    if (this.config.autoPilot.autoReconnect) {
+    if (this.config.autoPilot.autoReconnect && !authBlocked) {
       this.scheduleReconnect()
     } else {
+      if (authBlocked && this.config.autoPilot.autoReconnect) {
+        this.runtime.reconnectAt = null
+        this.log('system', 'Auto reconnect paused — fix the sign-in or anti-bot issue above, then press Connect.')
+      }
       this.setState(this.runtime.lastError ? 'error' : 'offline')
     }
   }
